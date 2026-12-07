@@ -1,0 +1,384 @@
+
+const vertexShaderSource = `
+
+attribute vec2 a_position;
+
+uniform vec2 u_resolution;
+
+void main() {
+
+    vec2 zeroToOne = a_position / u_resolution;
+
+    vec2 zeroToTwo = zeroToOne * 2.0;
+
+    vec2 clipSpace = zeroToTwo - 1.0;
+
+    gl_Position = vec4(clipSpace * vec2(1, -1), 0, 1);
+
+}
+
+`;
+
+const vertexShader = createShader(gl.VERTEX_SHADER, vertexShaderSource);
+
+
+
+const fragmentShaderSource = `
+
+precision mediump float;
+
+uniform vec4 u_color;
+
+void main() {
+
+    gl_FragColor = u_color;
+
+}
+
+`;
+
+const fragmentShader = createShader(gl.FRAGMENT_SHADER, fragmentShaderSource);
+
+
+
+
+
+// Link shaders into a program
+
+const program = createProgram(vertexShader, fragmentShader);
+
+gl.useProgram(program);
+
+
+
+
+
+return program;
+
+}
+
+function createShader(type, source) {
+
+const shader = gl.createShader(type);
+
+gl.shaderSource(shader, source);
+
+gl.compileShader(shader);
+
+if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+
+console.error('Shader compile failed with: ' + gl.getShaderInfoLog(shader));
+
+gl.deleteShader(shader);
+
+return null;
+
+}
+
+return shader;
+
+}
+
+function createProgram(vertexShader,fragmentShader){
+
+const program= gl.createProgram();
+
+g1.attachShader(program, vertexShader);
+
+g1.attachShader(program, fragmentShader);
+
+g1.linkProgram(program);
+
+if(!gl.getProgramParameter(program, gl.LINK_STATUS)){
+
+console.error('Program failed to link:' +gl.getProgramInfoLog(program));
+
+return null;
+
+}
+
+return program;
+
+}
+
+function createShader(type, source) {
+
+const shader = gl.createShader(type);
+
+gl.shaderSource(shader, source);
+
+gl.compileShader(shader);
+
+if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+
+console.error('Shader compile failed with: ' + gl.getShaderInfoLog(shader));
+
+gl.deleteShader(shader);
+
+return null;
+
+}
+
+return shader;
+
+}
+
+
+
+function createProgram(vertexShader, fragmentShader) {
+
+const program = gl.createProgram();
+
+gl.attachShader(program, vertexShader);
+
+gl.attachShader(program, fragmentShader);
+
+gl.linkProgram(program);
+
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+
+console.error('Program failed to link: ' + gl.getProgramInfoLog(program));
+
+return null;
+
+}
+
+return program;
+
+}
+
+const program = initShaders();
+
+const positionLocation = gl.getAttribLocation(program, 'a_position');
+
+const resolutionLocation = gl.getUniformLocation(program, 'u_resolution');
+
+const colorLocation = gl.getUniformLocation(program, 'u_color');
+
+
+
+
+
+const positionBuffer = gl.createBuffer();
+
+gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+
+gl.enableVertexAttribArray(positionLocation);
+
+gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+
+
+
+
+function drawRect(x, y, width, height, color) {
+
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+
+x, y,
+
+x + width, y,
+
+x, y + height,
+
+x, y + height,
+
+x + width, y,
+
+x + width, y + height
+
+]), gl.STATIC_DRAW);
+
+
+
+
+
+gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
+
+gl.uniform4fv(colorLocation, color);
+
+gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+}
+
+function updateBird() {
+
+bird.velocity += bird.gravity;
+
+bird.y += bird.velocity;
+
+
+
+
+
+if (bird.y > canvas.height) {
+
+bird.y = canvas.height;
+
+bird.velocity = 0;
+
+}
+
+
+
+
+
+if (bird.y < 0) {
+
+bird.y = 0;
+
+bird.velocity = 0;
+
+}
+
+}
+
+function createObstacle() {
+
+const topHeight = Math.random() * (canvas.height - obstacleGap);
+
+const bottomHeight = canvas.height - topHeight - obstacleGap;
+
+obstacles.push({
+
+x: canvas.width,
+
+topHeight: topHeight,
+
+bottomHeight: bottomHeight
+
+});
+
+}
+
+
+
+
+
+function updateObstacles() {
+
+for (let i = obstacles.length - 1; i >= 0; i--) {
+
+obstacles[i].x -= obstacleSpeed;
+
+
+
+
+
+if (obstacles[i].x + obstacleWidth < 0) {
+
+    obstacles.splice(i, 1);
+
+}
+
+}
+
+
+
+
+
+if (obstacles.length === 0 || obstacles[obstacles.length - 1].x < canvas.width - 200) {
+
+createObstacle();
+
+}
+
+}
+
+function checkCollisions() {
+
+for (let i = 0; i < obstacles.length; i++) {
+
+const obs = obstacles[i];
+
+if (
+
+    bird.x < obs.x + obstacleWidth &&
+
+    bird.x + bird.width > obs.x &&
+
+    (bird.y < obs.topHeight || bird.y + bird.height > canvas.height - obs.bottomHeight)
+
+) {
+
+    return true;
+
+}
+
+}
+
+return false;
+
+}
+
+function gameLoop() {
+
+gl.clearColor(0.5, 0.8, 0.9, 1.0);
+
+gl.clear(gl.COLOR_BUFFER_BIT);
+
+
+
+
+
+drawRect(bird.x, bird.y, bird.width, bird.height, [1, 1, 0, 1]);
+
+
+
+
+
+updateBird();
+
+updateObstacles();
+
+
+
+for (let i = 0; i < obstacles.length; i++) {
+
+const obs = obstacles[i];
+
+drawRect(obs.x, 0, obstacleWidth, obs.topHeight, [0, 1, 0, 1]);
+
+drawRect(obs.x, canvas.height - obs.bottomHeight, obstacleWidth, obs.bottomHeight, [0, 1, 0, 1]);
+
+}
+
+
+
+
+
+if (!checkCollisions()) {
+
+requestAnimationFrame(gameLoop);
+
+} else {
+
+alert("Game Over! Refresh the page to play again.");
+
+}
+
+}
+
+window.addEventListener('keydown', () => {
+
+bird.velocity = bird.lift;
+
+});
+
+window.addEventListener('resize', () => {
+
+canvas.width = window.innerWidth;
+
+canvas.height = window.innerHeight;
+
+gl.viewport(0, 0, canvas.width, canvas.height);
+
+});
+
+
+
+gameLoop();
+
+
+
+</script>
